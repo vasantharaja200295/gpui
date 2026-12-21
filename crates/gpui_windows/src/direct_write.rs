@@ -742,31 +742,16 @@ impl DirectWriteState {
 
     fn rendering_mode(
         &self,
-        params: &RenderGlyphParams,
+        _params: &RenderGlyphParams,
     ) -> Result<(DWRITE_RENDERING_MODE1, DWRITE_GRID_FIT_MODE)> {
-        let font = &self.fonts[params.font_id.0];
-        let mut rendering_mode = DWRITE_RENDERING_MODE1::default();
-        let mut grid_fit_mode = DWRITE_GRID_FIT_MODE::default();
-        unsafe {
-            font.font_face.GetRecommendedRenderingMode(
-                params.font_size.as_f32() * params.scale_factor,
-                96.0,
-                96.0,
-                None,
-                false,
-                DWRITE_OUTLINE_THRESHOLD_ANTIALIASED,
-                DWRITE_MEASURING_MODE_NATURAL,
-                None,
-                &mut rendering_mode,
-                &mut grid_fit_mode,
-            )?;
-        }
-        // We rasterize into bitmaps, which outline rendering can't produce.
-        let rendering_mode = match rendering_mode {
-            DWRITE_RENDERING_MODE1_OUTLINE => DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC,
-            mode => mode,
-        };
-        Ok((rendering_mode, grid_fit_mode))
+        // Beta change: do not use the mode that DirectWrite recommends.
+        // The recommended mode can turn on hinting (grid fitting), which snaps
+        // letter shapes to whole pixels. Always draw the plain outlines instead.
+        // This is close to how macOS draws text.
+        Ok((
+            DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC,
+            DWRITE_GRID_FIT_MODE_DISABLED,
+        ))
     }
 
     fn glyph_analysis(
